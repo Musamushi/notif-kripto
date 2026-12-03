@@ -13,7 +13,7 @@
  },
  "koin": {
   "ADA": {
-   "jangkar_low": 0.1333209402323655,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
@@ -447,7 +447,7 @@
    "tahun": 2026
   },
   "XLM": {
-   "jangkar_low": 0.11428195703503337,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
