@@ -161,7 +161,7 @@
     },
     "Peak 2022": {
      "siaga": false,
-     "sisi": "atas"
+     "sisi": "bawah"
     },
     "Peak 2023": {
      "siaga": true,
@@ -437,7 +437,7 @@
     }
    },
    "low_teramati": [
-    60.7122501673794,
+    60.69804266729659,
     "2026-12-04"
    ],
    "peak_teramati": [
