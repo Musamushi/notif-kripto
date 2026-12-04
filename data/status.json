@@ -6,10 +6,10 @@
    20,
    25
   ],
-  "nama": "Extreme fear",
-  "skor": 7,
-  "sumber": "CoinMarketCap",
-  "waktu": "2026-11-21T13:30:45.848127+00:00"
+  "nama": "Extreme Fear",
+  "skor": 6,
+  "sumber": "alternative.me",
+  "waktu": "2026-12-04T23:30:40.815417+00:00"
  },
  "koin": {
   "ADA": {
@@ -165,7 +165,7 @@
     },
     "Peak 2023": {
      "siaga": false,
-     "sisi": "bawah"
+     "sisi": "atas"
     },
     "Peak 2024": {
      "siaga": true,
