@@ -13,7 +13,7 @@
  },
  "koin": {
   "ADA": {
-   "jangkar_low": 0.11802103024665207,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
@@ -165,7 +165,7 @@
     },
     "Peak 2023": {
      "siaga": false,
-     "sisi": "atas"
+     "sisi": "bawah"
     },
     "Peak 2024": {
      "siaga": true,
