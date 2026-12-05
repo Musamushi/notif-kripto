@@ -224,7 +224,7 @@
     },
     "Low 2025": {
      "siaga": false,
-     "sisi": "bawah"
+     "sisi": "atas"
     },
     "Peak 2017": {
      "siaga": true,
@@ -447,7 +447,7 @@
    "tahun": 2026
   },
   "XLM": {
-   "jangkar_low": 0.10250841613032997,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
