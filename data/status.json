@@ -13,7 +13,7 @@
  },
  "koin": {
   "ADA": {
-   "jangkar_low": 0.11496925715217805,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
@@ -100,7 +100,7 @@
    "tahun": 2026
   },
   "BTC": {
-   "jangkar_low": 42010.81967524986,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
@@ -187,7 +187,7 @@
    "tahun": 2026
   },
   "ETH": {
-   "jangkar_low": 1276.9848176616786,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2017": {
@@ -361,7 +361,7 @@
    "tahun": 2026
   },
   "NXPC": {
-   "jangkar_low": 0.0843357887694464,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2025": {
@@ -384,7 +384,7 @@
    "tahun": 2026
   },
   "SOL": {
-   "jangkar_low": 53.389935490286824,
+   "jangkar_low": null,
    "jangkar_peak": null,
    "level": {
     "Low 2020": {
