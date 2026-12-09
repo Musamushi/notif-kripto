@@ -231,7 +231,7 @@
      "sisi": "atas"
     },
     "Peak 2018": {
-     "siaga": false,
+     "siaga": true,
      "sisi": "atas"
     },
     "Peak 2019": {
@@ -468,7 +468,7 @@
     },
     "Low 2021": {
      "siaga": false,
-     "sisi": "bawah"
+     "sisi": "atas"
     },
     "Low 2022": {
      "siaga": true,
