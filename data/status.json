@@ -232,7 +232,7 @@
     },
     "Peak 2018": {
      "siaga": false,
-     "sisi": "atas"
+     "sisi": "bawah"
     },
     "Peak 2019": {
      "siaga": true,
@@ -770,7 +770,7 @@
     "vol7_90": 1.328781220142153
    }
   },
-  "metrik_dicoba": "2026-12-08T01:01:08.335405+00:00",
+  "metrik_dicoba": "2026-12-09T00:00:55.316294+00:00",
   "metrik_hari": "2026-12-07",
   "mingguan": "2026-W50",
   "terakhir": {
