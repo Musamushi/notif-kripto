@@ -467,8 +467,8 @@
      "sisi": "atas"
     },
     "Low 2021": {
-     "siaga": true,
-     "sisi": "bawah"
+     "siaga": false,
+     "sisi": "atas"
     },
     "Low 2022": {
      "siaga": true,
