@@ -160,7 +160,7 @@
      "sisi": "bawah"
     },
     "Peak 2022": {
-     "siaga": false,
+     "siaga": true,
      "sisi": "bawah"
     },
     "Peak 2023": {
@@ -223,8 +223,8 @@
      "sisi": "bawah"
     },
     "Low 2025": {
-     "siaga": true,
-     "sisi": "atas"
+     "siaga": false,
+     "sisi": "bawah"
     },
     "Peak 2017": {
      "siaga": true,
