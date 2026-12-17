@@ -231,8 +231,8 @@
      "sisi": "atas"
     },
     "Peak 2018": {
-     "siaga": true,
-     "sisi": "bawah"
+     "siaga": false,
+     "sisi": "atas"
     },
     "Peak 2019": {
      "siaga": true,
@@ -586,7 +586,7 @@
      "sisi": "atas"
     },
     "Peak 2020": {
-     "siaga": true,
+     "siaga": false,
      "sisi": "bawah"
     },
     "Peak 2021": {
