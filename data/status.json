@@ -1,14 +1,15 @@
 {
  "fg": {
   "ambang": [
+   10,
    15,
    20,
    25
   ],
-  "nama": "Extreme Fear",
-  "skor": 13,
-  "sumber": "alternative.me",
-  "waktu": "2026-12-20T03:15:34.376936+00:00"
+  "nama": "Extreme fear",
+  "skor": 8,
+  "sumber": "CoinMarketCap",
+  "waktu": "2026-12-20T03:30:38.802061+00:00"
  },
  "koin": {
   "ADA": {
