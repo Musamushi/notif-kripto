@@ -164,8 +164,8 @@
      "sisi": "bawah"
     },
     "Peak 2023": {
-     "siaga": true,
-     "sisi": "atas"
+     "siaga": false,
+     "sisi": "bawah"
     },
     "Peak 2024": {
      "siaga": true,
