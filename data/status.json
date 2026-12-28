@@ -587,7 +587,7 @@
     },
     "Peak 2020": {
      "siaga": false,
-     "sisi": "bawah"
+     "sisi": "atas"
     },
     "Peak 2021": {
      "siaga": true,
@@ -917,6 +917,6 @@
    }
   }
  },
- "telegram_offset": 365159298,
+ "telegram_offset": 365159299,
  "versi_perintah": 3
 }
