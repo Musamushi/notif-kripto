@@ -51,6 +51,10 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2017": {
      "siaga": true,
      "sisi": "bawah"
@@ -86,17 +90,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    0.11386424065288887,
-    "2026-12-05"
+    0.12464403135327609,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    0.7644788405750521,
-    "2026-10-29"
+    0.12464403135327609,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "BTC": {
    "jangkar_low": null,
@@ -138,6 +146,10 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2017": {
      "siaga": true,
      "sisi": "atas"
@@ -173,17 +185,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    41191.71574175601,
-    "2026-12-05"
+    49335.42424978866,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    86967.230895192,
-    "2026-10-05"
+    49335.42424978866,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "ETH": {
    "jangkar_low": null,
@@ -225,6 +241,10 @@
      "siaga": true,
      "sisi": "atas"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2017": {
      "siaga": true,
      "sisi": "atas"
@@ -260,17 +280,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    1262.922400372966,
-    "2026-12-05"
+    1598.5829002161254,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    3965.391533079797,
-    "2026-10-29"
+    1598.5829002161254,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "LTC": {
    "jangkar_low": null,
@@ -312,6 +336,10 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2017": {
      "siaga": true,
      "sisi": "bawah"
@@ -347,17 +375,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    31.38771981737885,
-    "2026-12-05"
+    39.95152528417363,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    95.46405225263729,
-    "2026-10-29"
+    39.95152528417363,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "NXPC": {
    "jangkar_low": null,
@@ -367,20 +399,28 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2025": {
+     "siaga": true,
+     "sisi": "bawah"
+    },
+    "Peak 2026": {
      "siaga": true,
      "sisi": "bawah"
     }
    },
    "low_teramati": [
-    0.0843357887694464,
-    "2026-12-05"
+    0.10026009037198623,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    0.2911588249044006,
-    "2026-10-15"
+    0.10026009037198623,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "SOL": {
    "jangkar_low": null,
@@ -410,6 +450,10 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2020": {
      "siaga": true,
      "sisi": "atas"
@@ -433,17 +477,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    53.060405538250436,
-    "2026-12-16"
+    59.74113872983246,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    168.41414054004736,
-    "2026-10-29"
+    59.74113872983246,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "XLM": {
    "jangkar_low": null,
@@ -485,6 +533,10 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2017": {
      "siaga": true,
      "sisi": "bawah"
@@ -520,17 +572,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    0.0997658554988233,
-    "2026-12-04"
+    0.10623174352812095,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    0.23088584003466933,
-    "2026-09-30"
+    0.10623174352812095,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   },
   "XRP": {
    "jangkar_low": null,
@@ -572,6 +628,10 @@
      "siaga": true,
      "sisi": "bawah"
     },
+    "Low 2026": {
+     "siaga": true,
+     "sisi": "atas"
+    },
     "Peak 2017": {
      "siaga": true,
      "sisi": "bawah"
@@ -607,17 +667,21 @@
     "Peak 2025": {
      "siaga": true,
      "sisi": "bawah"
+    },
+    "Peak 2026": {
+     "siaga": true,
+     "sisi": "bawah"
     }
    },
    "low_teramati": [
-    0.6795935958929805,
-    "2026-10-29"
+    0.7389177163931452,
+    "2027-01-01"
    ],
    "peak_teramati": [
-    1.5443789933991678,
-    "2026-10-02"
+    0.7389177163931452,
+    "2027-01-01"
    ],
-   "tahun": 2026
+   "tahun": 2027
   }
  },
  "strategi": {
@@ -758,18 +822,18 @@
    },
    "XRP": {
     "hari": "2026-12-30",
-    "mayer": 0.6603121567731541,
-    "naik30": -0.19657082384805968,
-    "naik60": -0.39451993284005293,
-    "naik7": -0.02279382156972809,
-    "tinggi12": 2.4102638199,
+    "mayer": 0.6204453956934486,
+    "naik30": -0.4108168778677065,
+    "naik60": -0.23695576774398275,
+    "naik7": -0.023001610319873356,
+    "tinggi12": 2.2173455491,
     "tutup": 0.7569190537,
-    "tutup365": 1.8754940725,
-    "vol7_365": 0.5080810600034453,
-    "vol7_90": 0.5644820189614113
+    "tutup365": null,
+    "vol7_365": null,
+    "vol7_90": 0.4388785857052831
    }
   },
-  "metrik_dicoba": "2026-12-31T01:15:33.925176+00:00",
+  "metrik_dicoba": "2027-01-01T00:00:48.102373+00:00",
   "metrik_hari": "2026-12-30",
   "mingguan": "2026-W53",
   "terakhir": {

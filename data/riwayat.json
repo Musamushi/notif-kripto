@@ -1,5 +1,5 @@
 {
- "diperbarui": "2026-12-31",
+ "diperbarui": "2027-01-01",
  "koin": {
   "ADA": {
    "2017": {
@@ -75,12 +75,16 @@
     "peak_tgl": "2025-01-17"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 0.1137384737,
     "low_tgl": "2026-12-05",
     "peak": 0.4357346237,
     "peak_tgl": "2026-01-06"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "BTC": {
@@ -157,12 +161,16 @@
     "peak_tgl": "2025-10-06"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 40863.9289420562,
     "low_tgl": "2026-12-05",
     "peak": 97860.6038029774,
     "peak_tgl": "2026-01-14"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "ETH": {
@@ -239,12 +247,16 @@
     "peak_tgl": "2025-08-24"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 1245.5218013783,
     "low_tgl": "2026-12-05",
     "peak": 3397.8976452985,
     "peak_tgl": "2026-01-14"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "LTC": {
@@ -321,12 +333,16 @@
     "peak_tgl": "2025-01-17"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 31.2919310486,
     "low_tgl": "2026-12-05",
     "peak": 84.7539642143,
     "peak_tgl": "2026-01-06"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "NXPC": {
@@ -371,12 +387,16 @@
     "peak_tgl": "2025-05-15"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 0.0842242914,
     "low_tgl": "2026-12-05",
     "peak": 0.4411549197,
     "peak_tgl": "2026-06-02"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "SOL": {
@@ -441,12 +461,16 @@
     "peak_tgl": "2025-01-19"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 53.0033768436,
     "low_tgl": "2026-12-16",
     "peak": 148.21600608,
     "peak_tgl": "2026-01-14"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "XLM": {
@@ -523,12 +547,16 @@
     "peak_tgl": "2025-07-18"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 0.0983598609,
     "low_tgl": "2026-12-04",
     "peak": 0.296592892,
     "peak_tgl": "2026-05-30"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   },
   "XRP": {
@@ -605,12 +633,16 @@
     "peak_tgl": "2025-07-18"
    },
    "2026": {
-    "hari": 363,
+    "hari": 364,
     "lengkap": false,
     "low": 0.6842634001,
     "low_tgl": "2026-12-04",
     "peak": 2.4102638199,
     "peak_tgl": "2026-01-06"
+   },
+   "2027": {
+    "kosong": true,
+    "lengkap": false
    }
   }
  }
