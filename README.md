@@ -16,38 +16,55 @@ USD→IDR hari ini dari CoinMarketCap (cadangan: Yahoo). Peringatan tetap dihitu
 
 ## Sinyal strategi (`strategi.py`)
 
-Semua ambang berasal dari uji data harian CoinMarketCap 2017–2026. Pola historis, bukan jaminan dan
-bukan saran keuangan. Setiap pesan berupa gambar + judul singkat, harga dalam dolar dan rupiah.
+Aturan diuji ulang 2 Januari 2027 dengan data harian 2011–2026: BTC 4 siklus, dan 50 koin terbesar di tiap dasar pasar
+**termasuk yang kemudian mati**. Hasil uji data lama, bukan jaminan dan bukan saran keuangan. Setiap pesan berupa gambar +
+judul singkat, harga dalam dolar dan rupiah.
 
-**Beli: hanya saat PASAR ANJLOK** (BTC turun ≥ 40% dari harga tertinggi 12 bulan; pulih bila kembali di atas -35%)
+**Tangga beli** (hanya terjadi saat pasar anjlok dalam)
 
 | Pesan | Kapan |
 |---|---|
-| 🚨 Pasar anjlok | sekali di awal; tabel batas beli utama semua koin |
-| 🟢🟢 BELI UTAMA | koin masuk zona murah **Ekstrem**; ada perkiraan masih bisa turun: pasti kena -12%, estimasi -49%, rendah -75% (15 kasus sejak 2018), F&G, Mayer, status jaringan |
-| ✅ Pasar pulih | sekali, saat BTC kembali di atas -35% |
+| 🚨 Pasar anjlok / ✅ Pasar pulih | BTC turun ≥ 40% dari harga tertinggi 12 bulan / kembali di atas -35% |
+| 🟢 BELI TAHAP 1, 2, 3, … | BTC **ditutup di bawah harga beli rata-rata semua pemegangnya** (MVRV < 1, data CoinMetrics), lalu satu tahap lagi tiap 30 hari selama masih di bawah. Satu pesan untuk semua koin |
 
-**Jual**
+Rata-rata harga koin pada tanggal-tanggal tahap beli itu disebut **modal**. Ini modal menurut bot, bukan harga beli Anda sendiri.
 
-| Pesan | Kapan | Historis |
+**Tangga jual**
+
+| Pesan | Kapan | Porsi |
 |---|---|---|
-| ⚠️ JUAL KUAT | laporan Low/Peak menyentuh Peak tahunan saat di zona mahal | 84% turun dalam 90 hari |
-| 🔴 Zona mahal | masuk tingkat Aman / Estimasi / Tinggi (aktif lagi setelah menjauh 10%) | ±67% |
-| 🔥 Euforia | volume 7 hari ≥ 2,5x rata-rata setahun + naik ≥ 50% dalam 30 hari, hanya di zona mahal | LTC & ADA Des 2024 |
-| 🔔 Waspada sell the news | H-7 sampai hari acara, bila harga sudah naik ≥ 30% dalam 60 hari | 8 dari 9 turun |
+| 🔴 JUAL TAHAP 1 | altcoin: 2x modal · BTC: 1,80x harga beli rata-rata pemegang | 30% |
+| 🔴 JUAL TAHAP 2 | altcoin: 3x modal · BTC: 2,22x harga beli rata-rata pemegang | 30% |
+| 🔴 JUAL CICILAN 1–3 | 9, 12, 15 bulan sesudah halving (±Jan, Apr, Jul 2029) | 10% tiap kali |
+| 🔴 JUAL CICILAN 4 | 18 bulan sesudah halving (±Okt 2029) | semua sisanya |
+
+Koin di luar 100 besar CoinMarketCap (misalnya NXPC, peringkat 510) tidak diberi sinyal beli/jual, karena ujinya hanya
+mencakup koin besar. Peringkat dicatat sekali per musim.
+
+Hasil uji (1x = modal):
+
+| | Altcoin besar 2018→2021 | Altcoin besar 2022→2025 | BTC |
+|---|---|---|---|
+| Ikut tangga | 3,1x, 8% koin rugi | 1,9x, 37% koin rugi | terjual di 52–74% dari harga puncak (4 siklus) |
+| Ditahan sampai dasar berikutnya | 0,7x, 63% koin rugi | 0,4x, 69% koin rugi | 15–32% dari harga puncak |
+
+Aturan ini dipilih sesudah melihat datanya dan hanya ada 2–4 siklus, jadi hasil ke depan bisa lebih buruk.
+
+Aturan lama yang dibuang karena gagal diuji ulang: perkiraan puncak BTC (meleset +101% di 2021 dan +59% di 2025), zona mahal dan
+JUAL KUAT (4 dari 8 kejadian terpisah yang benar dalam 90 hari), BELI UTAMA di -88% (kalah dari beli bertahap), dan euforia (47% turun).
 
 **Risiko & laporan rutin**
 
 | Pesan | Kapan |
 |---|---|
+| 🔔 Waspada sell the news | H-7 sampai hari acara, bila harga sudah naik ≥ 30% dalam 60 hari (8 dari 9 kasus turun; sampel kecil, belum diuji ulang) |
 | 🚨 Kasus khusus koin | turun ≥ 25% lebih dalam dari BTC dalam 7 hari + volume ≥ 2x (XRP-SEC 2020, SOL-FTX 2022); dilampiri judul berita terkait |
 | 📉 Kesehatan jaringan | bulanan; penggunaan (TVL DefiLlama dalam jumlah koin) turun ≥ 30% dalam 12 bulan, pesan hanya bila status berubah |
-| 🗓 Ringkasan mingguan | Senin mulai 07:00 WIB: zona semua koin, status pasar, acara 30 hari |
+| 🗓 Ringkasan mingguan | Senin mulai 07:00 WIB: tangga semua koin, status pasar, acara 30 hari |
 
-Zona dihitung dari riwayat Low/Peak tahunan: zona murah altcoin = 30% / 20% / 12% dari puncak siklus terakhir;
-BTC = 100% / 81% / 70% puncak siklus sebelumnya; zona mahal = perkiraan puncak berikut (rumus dasar→puncak BTC,
-kelipatan altcoin disusutkan seperti BTC). Siklus & tanggal selesainya ada di `SIKLUS` pada `strategi.py`;
-siklus 2029 masih perkiraan. Kalender acara tersimpan di `data/acara.json` (diatur dengan `/acara`).
+Tanggal halving ada di `HALVING` pada `strategi.py`; halving 2028 masih perkiraan, betulkan bila sudah pasti. Kalender acara
+tersimpan di `data/acara.json` (diatur dengan `/acara`). Skrip, data, dan hasil ujinya
+disimpan di `analisis_2027-01-02.zip` di komputer (tidak perlu diunggah).
 
 ## Perintah Telegram
 
@@ -55,7 +72,7 @@ siklus 2029 masih perkiraan. Kalender acara tersimpan di `data/acara.json` (diat
 |---|---|
 | `/cek` | ringkasan harga semua koin |
 | `/cek XRP` | grafik dan detail satu koin |
-| `/siklus` | zona murah/mahal semua koin (gambar); `/siklus XRP` = satu koin |
+| `/siklus` | tangga beli & jual semua koin (gambar); `/siklus XRP` = satu koin |
 | `/acara` | kalender acara; `/acara tambah 2027-07-28 LTC Halving LTC`; `/acara hapus 2` |
 | `/daftar` | koin yang sedang dipantau |
 | `/tambah SOL` | tambah koin (boleh beberapa: `/tambah SOL DOGE`) |

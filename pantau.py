@@ -66,10 +66,10 @@ KURS_IDR = None  # (rupiah per 1 USD, sumber); diisi ambil_harga()
 UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
                     "(KHTML, like Gecko) Chrome/124 Safari/537.36"}
 BULAN = "Jan Feb Mar Apr Mei Jun Jul Agu Sep Okt Nov Des".split()
-VERSI_PERINTAH = 3  # naikkan bila daftar PERINTAH berubah, supaya menu Telegram diperbarui
+VERSI_PERINTAH = 4  # naikkan bila daftar PERINTAH berubah, supaya menu Telegram diperbarui
 PERINTAH = [
     ("cek", "Ringkasan semua koin; /cek XRP = grafik XRP"),
-    ("siklus", "Zona murah/mahal semua koin; /siklus XRP = satu koin"),
+    ("siklus", "Tangga beli & jual semua koin; /siklus XRP = satu koin"),
     ("acara", "Kalender acara (sell the news): lihat/tambah/hapus"),
     ("daftar", "Daftar koin yang dipantau"),
     ("tambah", "Tambah koin, contoh: /tambah SOL"),
@@ -80,8 +80,8 @@ BANTUAN = (
     "<b>Perintah</b>\n"
     "/cek - ringkasan harga semua koin\n"
     "/cek XRP - grafik dan detail satu koin\n"
-    "/siklus - zona harga murah/mahal semua koin (gambar)\n"
-    "/siklus XRP - zona harga satu koin\n"
+    "/siklus - tangga beli &amp; jual semua koin (gambar)\n"
+    "/siklus XRP - tangga satu koin\n"
     "/acara - kalender acara; /acara tambah 2027-07-28 LTC Halving LTC; /acara hapus 2\n"
     "/daftar - koin yang sedang dipantau\n"
     "/tambah SOL - tambah koin (boleh beberapa: /tambah SOL DOGE)\n"
@@ -91,9 +91,9 @@ BANTUAN = (
     "Peringatan otomatis dikirim bila harga menyentuh Low/Peak tahun sebelumnya, mencetak "
     f"Low/Peak baru tahun ini, atau Fear &amp; Greed berubah {FG_LANGKAH} poin / menyentuh "
     f"{', '.join(map(str, FG_AMBANG_BAWAH))} atau {', '.join(map(str, FG_AMBANG_ATAS))}.\n\n"
-    "Sinyal tambahan: PASAR ANJLOK (BTC -40% dari tertinggi 12 bulan) + BELI UTAMA di zona murah Ekstrem; "
-    "zona mahal, JUAL KUAT, euforia, waspada sell the news (H-7 acara); kasus khusus koin; kesehatan jaringan; "
-    "ringkasan mingguan tiap Senin pagi.\n\n"
+    "Sinyal tambahan: PASAR ANJLOK (BTC -40% dari tertinggi 12 bulan); BELI TAHAP selama BTC di bawah harga beli "
+    "rata-rata pemegangnya; JUAL TAHAP 1 dan 2 (30% + 30%) dan JUAL CICILAN 4x sesudah halving; waspada sell the "
+    "news (H-7 acara); kasus khusus koin; kesehatan jaringan; ringkasan mingguan tiap Senin pagi.\n\n"
     "🟢▲ = level di atas harga sekarang, 🔴▼ = level di bawah harga sekarang."
 )
 
@@ -495,7 +495,7 @@ def susun_ringkasan(koin, harga, riwayat, status, fg, sekarang, sumber, judul=Tr
         detail = "  ".join(f"{panah(x[1], harga[sym])} {x[0]} {persen(x[1], harga[sym])}"
                            for x in (atas_lv, bawah_lv) if x)
         baris.append(f"🪙 <b>{sym}</b>  {usd_idr(harga[sym])}\n      {detail}")
-    baris += ["", "🔄 /siklus untuk indikator siklus BTC"]
+    baris += ["", "🪜 /siklus untuk tangga beli &amp; jual"]
     return "\n".join(baris + baris_kaki(sekarang, sumber))
 
 
@@ -756,15 +756,14 @@ def main():
             continue
         level = daftar_level(rk, st, sekarang.year)
         atas, bawah = susun_pesan(sym, k, harga[sym], kejadian, level, fg, sekarang, sumber)
-        awalan, baris_zona = strategi.keterangan_zona(sym, harga[sym], kejadian)
-        atas = awalan + atas + (f"\n{baris_zona}" if baris_zona else "")
+        atas += strategi.keterangan_tangga(sym, harga[sym])
         png = grafik_koin(sym, k, harga[sym], kejadian, level, sekarang)
         if kirim_laporan(atas, bawah, png, kering, f"{sym}.png"):
             status["koin"][sym] = st
         else:
             gagal_kirim = True
 
-    # Strategi: pasar anjlok/BELI UTAMA, zona mahal, euforia, kasus khusus, sell the news, jaringan, mingguan
+    # Strategi: pasar anjlok, tahap beli, tangga jual, kasus khusus, sell the news, jaringan, mingguan
     if strategi.jalankan(koin, harga, riwayat, status, fg, sekarang, kering, tes, antrean_cek):
         gagal_kirim = True
 

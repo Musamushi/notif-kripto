@@ -1,51 +1,64 @@
-"""Strategi tambahan untuk pantau.py. Semua ambang di sini berasal dari uji data CoinMarketCap 2017-2026.
+"""Strategi tambahan untuk pantau.py. Semua ambang berasal dari uji data harian 2011-2026 (diuji ulang 2 Jan 2027): BTC 4 siklus,
+dan 50 koin terbesar di tiap dasar pasar TERMASUK yang kemudian mati, bukan hanya koin yang dipantau.
 
-- Zona harga murah/mahal per koin (laporan /siklus berupa gambar).
+- TANGGA BELI: BTC ditutup di bawah harga beli rata-rata semua pemegangnya (MVRV < 1, data CoinMetrics) = tahap 1, lalu satu
+  tahap lagi tiap 30 hari selama masih di bawah. Rata-rata harga koin pada tanggal-tanggal itu disebut MODAL.
+- TANGGA JUAL: 30% + 30% di dua harga, lalu 10% + 10% + 10% + semua sisanya pada 9/12/15/18 bulan sesudah halving BTC.
+  Altcoin: 2x dan 3x modal. BTC: 1,80x dan 2,22x harga beli rata-rata pemegang.
+- Koin di luar 100 besar CoinMarketCap (misalnya NXPC, peringkat 510) tidak diberi tangga: ujinya hanya mencakup 50 koin terbesar.
 - PASAR ANJLOK: BTC turun >= 40% dari harga tertinggi 12 bulan (pulih bila kembali di atas -35%).
-  Selama pasar anjlok: BELI UTAMA saat koin masuk zona murah EKSTREM, lengkap dengan perkiraan
-  masih bisa turun (pasti kena -12% / estimasi -49% / rendah -75%, dari 15 kasus sejak 2018).
-- Jual: masuk zona mahal (Aman/Estimasi/Tinggi), euforia volume (hanya di zona mahal),
-  sell the news (kalender acara, H-7 bila harga sudah naik >= 30% dalam 60 hari).
-  JUAL KUAT (menyentuh Peak tahunan di zona mahal) ditempelkan ke laporan Low/Peak lewat keterangan_zona().
 - Kasus khusus koin: turun >= 25% lebih dalam dari BTC dalam 7 hari + volume >= 2x (XRP-SEC 2020, SOL-FTX 2022).
+- Sell the news: kalender acara, H-7 bila harga sudah naik >= 30% dalam 60 hari.
 - Kesehatan jaringan bulanan: penggunaan (TVL DefiLlama dalam jumlah koin) turun >= 30% dalam 12 bulan.
 - Ringkasan mingguan: Senin pagi WIB.
 
+Sengaja DIBUANG karena gagal di uji ulang, jangan dipasang lagi tanpa bukti baru:
+- perkiraan puncak BTC dari rumus dasar->puncak: meleset +101% (2021) dan +59% (2025), jadi tidak pernah memberi sinyal jual;
+- JUAL KUAT / zona mahal: dari 8 kejadian yang benar-benar terpisah hanya 4 yang turun dalam 90 hari;
+- BELI UTAMA di -88% dari puncak: hasil akhirnya kalah dari beli bertahap (median 2,2x & 1,5x modal lawan 3,1x & 2,0x di siklus
+  2018 & 2022) dan di dasar Des 2026 tidak terpicu sama sekali untuk ETH, XRP, LTC, XLM, SOL;
+- euforia volume: 47% turun, sama dengan lempar koin.
+
 pantau.py memanggil pasang() sekali, siapkan() sebelum laporan Low/Peak, lalu jalankan() sesudahnya.
 """
+import calendar
 import html
 import json
-import math
 import re
 from datetime import date, datetime, timedelta
 
 P = None  # modul pantau; diisi pasang()
 
 # ---------------------------------------------------------------- Pengaturan
-# Tahun puncak tiap siklus & kapan puncaknya dianggap sudah lewat (±21 bulan sesudah halving).
-SIKLUS = [
-    {"nama": "2017", "tahun": (2017, 2018), "selesai": date(2018, 4, 10)},
-    {"nama": "2021", "tahun": (2020, 2021), "selesai": date(2022, 2, 8)},
-    {"nama": "2025", "tahun": (2024, 2025), "selesai": date(2026, 1, 20)},
-    {"nama": "2029", "tahun": (2028, 2029), "selesai": date(2030, 1, 15)},  # perkiraan: halving ±Apr 2028
-]
-# (dasar, puncak) siklus BTC yang sudah selesai; tambahkan siklus 2029 bila sudah lewat.
-BTC_SEJARAH = [(171.51, 20089), (3191, 68790), (15599, 126198)]
-MURAH_ALT = (0.30, 0.20, 0.12)   # x puncak siklus terakhir koin itu: Aman, Estimasi, Ekstrem
-MURAH_BTC = (1.00, 0.81, 0.70)   # x puncak siklus SEBELUMNYA (BTC)
-MAHAL = (0.85, 1.00, 1.07)       # x perkiraan puncak berikut: Aman, Estimasi, Tinggi
-TINGKAT_MURAH = ("Aman", "Estimasi", "Ekstrem")
-TINGKAT_MAHAL = ("Aman", "Estimasi", "Tinggi")
-JARAK_ULANG_ZONA = 0.10          # tingkat zona mahal aktif lagi setelah harga menjauh 10%
+HALVING = [date(2020, 5, 11), date(2024, 4, 20), date(2028, 4, 15)]   # yang terakhir perkiraan: betulkan bila sudah pasti
+AKHIR_JUAL = 21                  # bulan sesudah halving: masa jual selesai, tangga baru dimulai dari nol
+JEDA_TAHAP = 30                  # hari antar tahap beli
+TANGGA_ALT = (2.0, 3.0)          # x modal
+TANGGA_BTC = (1.80, 2.22)        # x harga beli rata-rata pemegang = 65% & 80% dari MVRV tertinggi siklus lalu (2,78)
+CICILAN = (9, 12, 15, 18)        # bulan sesudah halving: 10%, 10%, 10%, semua sisa
+PERINGKAT_MAKS = 100             # dicatat sekali per musim, jadi koin yang turun peringkat sesudah dibeli tetap dapat sinyal jual
+
+# Hasil uji, dipakai di pesan. Altcoin: 98 koin besar di 2 siklus terakhir (dasar 2018 dan 2022).
+TURUN_ALT, TURUN_BTC = -0.52, -0.19   # titik terendah dibanding modal: median (altcoin 25-75%: -67% s/d -39%; BTC -34% s/d -19%)
+SESUDAH_ALT = (                  # sesudah jual tahap 1 dan 2
+    {"naik": 3.0, "peluang": 50, "balik": 1.0, "tahan": -0.59},
+    {"naik": 5.0, "peluang": 60, "balik": 1.5, "tahan": -0.71})
+SESUDAH_BTC = (
+    {"naik": (0.41, 1.60), "turun": (-0.35, -0.78), "kasus": "3 dari 3 siklus"},
+    {"naik": (0.12, 0.69), "turun": (-0.62, -0.82), "kasus": "2 dari 3 siklus"})
+PELUANG_TERCAPAI = ("Altcoin besar yang sampai ke Jual 30%: 92% (siklus 2018), 67% (siklus 2022)",
+                    "Altcoin besar yang sampai ke Jual 30% lagi: 92% (siklus 2018), 51% (siklus 2022)")
+KALAH_DARI_BTC = "Hanya 6-20% altcoin besar yang akhirnya naik lebih tinggi dari BTC (3 siklus lalu)"
+BUKAN_SARAN = "Hasil uji data lama, bukan jaminan dan bukan saran keuangan."
+CATATAN_TABEL = ("Modal = rata-rata harga pada tanggal tahap beli, bukan harga beli Anda. "
+                 "Uji data lama, bukan jaminan, bukan saran keuangan.")
+
 ANJLOK_MULAI, ANJLOK_PULIH = -0.40, -0.35
-TURUN_LAGI = (("pasti kena", -0.12, "terjadi di semua 15 kasus"),   # 15 kasus sejak 2018
-              ("estimasi", -0.49, "kasus tengah"),
-              ("rendah", -0.75, "±1 dari 4 kasus"))
-EUFORIA_VOLUME, EUFORIA_NAIK = 2.5, 0.50
 KASUS_SELISIH, KASUS_VOLUME = 0.25, 2.0
 SELL_NEWS_NAIK = 0.30
 JEDA_ULANG_HARI = 30
 JARINGAN_TURUN = -0.30
+HIJAU, MERAH, ABU = "#16a34a", "#dc2626", "#475569"
 # Nama jaringan di DefiLlama. XRP sengaja ditulis manual: simbol XRP di DefiLlama menunjuk "XRPL EVM".
 RANTAI = {"ETH": "Ethereum", "SOL": "Solana", "ADA": "Cardano", "XRP": "XRPL", "XLM": "Stellar"}
 TANPA_RANTAI = {"BTC", "LTC"}    # TVL DeFi tidak mencerminkan penggunaan koin ini
@@ -59,7 +72,8 @@ ACARA_AWAL = [
     {"tanggal": "2028-04-17", "koin": "BTC", "nama": "Halving BTC", "perkiraan": True},
 ]
 
-ZONA = {}     # sym -> zona hasil hitung_zona() untuk run ini
+TANGGA = {}   # sym -> hasil hitung_tangga() untuk run ini
+ALASAN = {}   # sym -> mengapa koin itu tidak punya tangga
 HARIAN = {}   # sym -> [(datetime, close)] 365 hari, bila sudah diambil di run ini
 
 
@@ -72,116 +86,132 @@ def berkas_acara():
     return P.FOLDER_DATA / "acara.json"
 
 
-# ---------------------------------------------------------------- Zona
-def puncak_siklus(rk, siklus):
-    """(nilai, tanggal) Peak tertinggi di tahun-tahun puncak siklus itu, dari riwayat Low/Peak tahunan."""
-    calon = [(rk[str(t)]["peak"], rk[str(t)]["peak_tgl"]) for t in siklus["tahun"]
-             if rk.get(str(t)) and not rk[str(t)].get("kosong")]
-    return max(calon) if calon else None
+# ---------------------------------------------------------------- Tangga beli & jual
+def bulan_sesudah(tgl, bulan):
+    return tgl + timedelta(days=round(bulan * 30.44))
 
 
-def dasar_antara(rk, sesudah, sampai, tambahan=()):
-    """Low tahunan terendah yang tanggalnya > sesudah dan <= sampai (tanggal iso), plus nilai tambahan."""
-    calon = [e["low"] for e in rk.values() if not e.get("kosong") and sesudah < e["low_tgl"] <= sampai]
-    calon += [x for x in tambahan if x]
-    return min(calon) if calon else None
+def musim(hari):
+    """(awal musim, halving berikutnya). Satu musim = beli di masa jatuh, jual sesudah halving berikutnya."""
+    h = list(HALVING)
+    while bulan_sesudah(h[-1], AKHIR_JUAL) <= hari:
+        h.append(h[-1] + timedelta(days=1461))       # belum ditulis di HALVING: perkirakan 4 tahun kemudian
+    i = max(j for j, x in enumerate(h) if bulan_sesudah(x, AKHIR_JUAL) <= hari)
+    return bulan_sesudah(h[i], AKHIR_JUAL), h[i + 1]
 
 
-def siklus_aktif(hari):
-    """(siklus terakhir yang puncaknya sudah lewat, siklus sebelumnya)."""
-    selesai = [s for s in SIKLUS if s["selesai"] <= hari]
-    return selesai[-1], (selesai[-2] if len(selesai) > 1 else None)
+def ambil_peringkat(id_koin):
+    """Peringkat nilai pasar di CoinMarketCap."""
+    return int(P.ambil_json(f"{P.CMC}/v3/cryptocurrency/detail/lite?id={id_koin}")["data"]["statistics"]["rank"])
 
 
-def rumus_btc():
-    """Puncak = a x Dasar^k dari siklus BTC yang sudah selesai (cocok ±3% untuk 2017/2021/2025)."""
-    lx = [math.log(d) for d, _ in BTC_SEJARAH]; ly = [math.log(p) for _, p in BTC_SEJARAH]
-    mx, my = sum(lx) / len(lx), sum(ly) / len(ly)
-    k = sum((a - mx) * (b - my) for a, b in zip(lx, ly)) / sum((a - mx) ** 2 for a in lx)
-    return math.exp(my - k * mx), k
+def tahap_beli(seri, sudah, sampai):
+    """Tanggal tahap beli (iso): hari pertama MVRV < 1, lalu tiap >= JEDA_TAHAP hari selama MVRV masih < 1.
+    `sudah` hanya dilanjutkan, tidak dihitung ulang, supaya revisi data tidak menggeser tahap yang sudah dikirim."""
+    hasil = list(sudah)
+    for t in sorted(seri):
+        if t < sampai and seri[t] < 1 and (
+                not hasil or (date.fromisoformat(t) - date.fromisoformat(hasil[-1])).days >= JEDA_TAHAP):
+            hasil.append(t)
+    return hasil
 
 
-def hitung_zona(sym, rk, hari, harga, low_teramati=None, susut=None):
-    """Zona murah [Aman, Estimasi, Ekstrem] & mahal [Aman, Estimasi, Tinggi]; None bila data belum cukup."""
-    s, s_lalu = siklus_aktif(hari)
-    pk = puncak_siklus(rk, s)
-    pk_lalu = puncak_siklus(rk, s_lalu) if s_lalu else None
-    if not pk:
-        return None
-    dasar = dasar_antara(rk, pk[1], hari.isoformat(), (harga, low_teramati))
-    if sym == "BTC":
-        if not pk_lalu:
-            return None
-        a, k = rumus_btc()
-        est = a * dasar ** k
-        return {"puncak": pk[0], "puncak_tgl": pk[1], "siklus": s["nama"], "dasar": dasar,
-                "murah": [pk_lalu[0] * f for f in MURAH_BTC], "mahal": [est * f for f in MAHAL],
-                "susut": (est / dasar) / (BTC_SEJARAH[-1][1] / BTC_SEJARAH[-1][0])}
-    murah = [pk[0] * f for f in MURAH_ALT]
-    kelipatan = None
-    if pk_lalu:
-        b0 = dasar_antara(rk, pk_lalu[1], pk[1])
-        kelipatan = pk[0] / b0 if b0 else None
-    cara_b = pk[0]                                    # puncak siklus terakhir sering jadi "atap"
-    cara_a = min(dasar * kelipatan * (susut or 0.5), 2 * pk[0]) if kelipatan else cara_b
-    aman = max(min(cara_a, cara_b) * MAHAL[0], murah[0] * 1.5)   # zona mahal minimal 50% di atas zona murah
-    est = max(math.sqrt(cara_a * cara_b), aman * 1.15)
-    return {"puncak": pk[0], "puncak_tgl": pk[1], "siklus": s["nama"], "dasar": dasar, "murah": murah,
-            "mahal": [aman, est, max(cara_a, cara_b, est) * MAHAL[2]]}
+def ambil_mvrv(awal):
+    """{tanggal: MVRV BTC} = nilai pasar dibagi harga beli rata-rata semua pemegang (CoinMetrics, tanpa kunci)."""
+    j = P.ambil_json("https://community-api.coinmetrics.io/v4/timeseries/asset-metrics?assets=btc&metrics=CapMVRVCur"
+                     f"&frequency=1d&page_size=10000&start_time={awal.isoformat()}")
+    return {x["time"][:10]: float(x["CapMVRVCur"]) for x in j["data"] if x.get("CapMVRVCur")}
 
 
-def posisi(z, harga):
-    """('murah', i) / ('mahal', i) / ('normal', None)."""
-    if harga <= z["murah"][0]:
-        return "murah", max(i for i, x in enumerate(z["murah"]) if harga <= x)
-    if harga >= z["mahal"][0]:
-        return "mahal", max(i for i, x in enumerate(z["mahal"]) if harga >= x)
-    return "normal", None
+def tutup_pada(sym, koin, tgl, sekarang):
+    """Harga tutup koin pada tanggal (iso) itu; 0 bila koin belum diperdagangkan."""
+    for t, c in harian(sym, koin, sekarang):
+        if t.date().isoformat() == tgl:
+            return c
+    k = koin.get(sym) or P.KOIN_AWAL[sym]
+    akhir = calendar.timegm((date.fromisoformat(tgl) + timedelta(days=1)).timetuple())
+    return next((q["quote"]["close"] for q in P.ambil_candle(k["id"], akhir) if q["timeOpen"][:10] == tgl), 0)
 
 
-def label_posisi(z, harga):
-    jenis, i = posisi(z, harga)
-    if jenis == "murah":
-        return f"murah {TINGKAT_MURAH[i]}"
-    if jenis == "mahal":
-        return f"mahal {TINGKAT_MAHAL[i]}"
-    return "normal"
+def perbarui_tangga(koin, st, daftar, sekarang):
+    """Perbarui harga beli rata-rata pemegang BTC (sekali sehari), tahap beli, dan harga koin di tiap tahap."""
+    awal, halving = musim(sekarang.date())
+    tg = st.get("tangga")
+    if not tg or tg["awal"] != awal.isoformat():
+        tg = st["tangga"] = {"awal": awal.isoformat(), "tahap": [], "jual": {}, "cicilan": 0, "peringkat": {}}
+    kemarin = (sekarang.date() - timedelta(days=1)).isoformat()
+    if tg.get("mvrv_hari", "") < kemarin and tg.get("mvrv_dicoba", "") < (sekarang - timedelta(hours=1)).isoformat():
+        tg["mvrv_dicoba"] = sekarang.isoformat()
+        try:
+            seri = ambil_mvrv(awal)
+            akhir = max(seri)
+            btc = tutup_pada("BTC", koin, akhir, sekarang)
+            if not btc:
+                raise ValueError(f"harga BTC {akhir} belum ada")
+            tg.update(mvrv_hari=akhir, pemegang=btc / seri[akhir])
+            sudah = [t["tgl"] for t in tg["tahap"]]
+            tg["tahap"] += [{"tgl": t, "harga": {}} for t in tahap_beli(seri, sudah, halving.isoformat())[len(sudah):]]
+        except Exception as e:
+            print(f"[!] Harga beli rata-rata pemegang BTC gagal: {e}")
+    for t in tg["tahap"]:
+        for sym in daftar:
+            if sym not in t["harga"]:
+                try:
+                    t["harga"][sym] = tutup_pada(sym, koin, t["tgl"], sekarang)
+                except Exception as e:
+                    print(f"[!] Harga {sym} {t['tgl']} gagal: {e}")
+    for sym, k in koin.items():
+        if sym not in tg["peringkat"]:
+            try:
+                tg["peringkat"][sym] = ambil_peringkat(k["id"])
+            except Exception as e:
+                print(f"[!] Peringkat {sym} gagal: {e}")
+    return tg
 
 
-def keterangan_zona(sym, harga, kejadian):
-    """(awalan JUAL KUAT, baris zona) untuk ditempel ke laporan Low/Peak lama."""
-    z = ZONA.get(sym)
-    if not z:
-        return "", ""
-    jenis, _ = posisi(z, harga)
-    awalan = ""
-    if jenis == "mahal" and any("Peak" in k["teks"] for k in kejadian):
-        awalan = ("⚠️ <b>JUAL KUAT</b> · menyentuh Peak tahunan saat di zona mahal "
-                  "(historis 84% turun dalam 90 hari)\n\n")
-    return awalan, f"📍 Zona: <b>{label_posisi(z, harga)}</b>"
+def hitung_tangga(sym, tg, halving):
+    """(anak tangga satu koin, None) atau (None, alasan koin itu belum / tidak diberi tangga)."""
+    pr = tg["peringkat"].get(sym)
+    if pr is None or pr > PERINGKAT_MAKS:
+        return None, f"koin terlalu kecil (peringkat {pr})" if pr else "peringkat belum diketahui"
+    h = [t["harga"][sym] for t in tg["tahap"] if t["harga"].get(sym)]
+    if not h or (sym == "BTC" and not tg.get("pemegang")):
+        return None, "menunggu tahap beli"
+    modal = len(h) / sum(1 / x for x in h)      # uang sama besar di tiap tahap = rata-rata harmonik
+    btc = sym == "BTC"
+    return {"modal": modal, "tahap": len(h), "turun": modal * (1 + (TURUN_BTC if btc else TURUN_ALT)),
+            "jual": [tg["pemegang"] * x for x in TANGGA_BTC] if btc else [modal * x for x in TANGGA_ALT],
+            "sudah": tg["jual"].setdefault(sym, []), "jadwal": [bulan_sesudah(halving, b) for b in CICILAN]}, None
+
+
+def keterangan_tangga(sym, harga):
+    """Baris tambahan untuk laporan Low/Peak lama: anak tangga jual berikutnya."""
+    a = TANGGA.get(sym)
+    sisa = [x for i, x in enumerate(a["jual"]) if i not in a["sudah"]] if a else []
+    if not sisa:
+        return ""
+    jarak = "sudah tercapai" if harga >= sisa[0] else f"{(sisa[0] / harga - 1) * 100:+.0f}%"
+    return f"\n🪜 Jual 30% di {P.usd_idr(sisa[0])} ({jarak})"
 
 
 # ---------------------------------------------------------------- Data harian
 def ambil_metrik(id_koin, sekarang):
     """Ringkasan candle harian ±400 hari: Mayer, volume, kenaikan, tertinggi 12 bulan."""
     q = P.ambil_candle(id_koin, int(sekarang.timestamp()))
-    baris = [(date.fromisoformat(x["timeOpen"][:10]), x["quote"]["high"], x["quote"]["low"], x["quote"]["close"],
+    baris = [(date.fromisoformat(x["timeOpen"][:10]), x["quote"]["high"], x["quote"]["close"],
               x["quote"].get("volume") or 0) for x in q]
     baris = [b for b in baris if b[0] < sekarang.date()]   # hanya hari yang sudah selesai
-    c = [b[3] for b in baris]; v = [b[4] for b in baris]; n = len(c)
+    c = [b[2] for b in baris]; v = [b[3] for b in baris]; n = len(c)
 
     def naik(h):
         return c[-1] / c[-1 - h] - 1 if n > h else None
 
-    def rasio(baru, lama):
-        return (sum(v[-baru:]) / baru) / (sum(v[-baru - lama:-baru]) / lama) if n >= baru + lama and sum(v[-baru - lama:-baru]) else None
-
+    vol_lalu = sum(v[-97:-7]) / 90 if n >= 97 else 0
     metrik = {"hari": baris[-1][0].isoformat(), "tutup": c[-1],
               "mayer": c[-1] / (sum(c[-200:]) / 200) if n >= 200 else None,
-              "naik7": naik(7), "naik30": naik(30), "naik60": naik(60),
-              "vol7_90": rasio(7, 90), "vol7_365": rasio(7, 365),
+              "naik7": naik(7), "naik60": naik(60), "vol7_90": sum(v[-7:]) / 7 / vol_lalu if vol_lalu else None,
               "tinggi12": max(b[1] for b in baris[-365:]), "tutup365": c[-366] if n > 365 else None}
-    return metrik, [(datetime(b[0].year, b[0].month, b[0].day), b[3]) for b in baris[-365:]]
+    return metrik, [(datetime(b[0].year, b[0].month, b[0].day), b[2]) for b in baris[-365:]]
 
 
 def harian(sym, koin, sekarang):
@@ -192,11 +222,12 @@ def harian(sym, koin, sekarang):
 
 
 def siapkan(koin, harga, riwayat, status, sekarang):
-    """Perbarui ringkasan harian (sekali sehari) dan hitung zona semua koin untuk run ini."""
+    """Perbarui ringkasan harian (sekali sehari) dan hitung tangga semua koin untuk run ini."""
     st = status.setdefault("strategi", {})
-    daftar = list(koin) + ([] if "BTC" in koin else ["BTC"])   # BTC selalu dibutuhkan (pasar anjlok, rumus)
-    if "BTC" not in riwayat["koin"]:
-        P.perbarui_riwayat(riwayat, {"BTC": P.KOIN_AWAL["BTC"]}, sekarang)
+    for lama in ("zona", "mahal"):                             # sisa versi sebelum Jan 2027
+        st.pop(lama, None)
+    st.get("anjlok", {}).pop("beli", None)
+    daftar = list(koin) + ([] if "BTC" in koin else ["BTC"])   # BTC selalu dibutuhkan (pasar anjlok, tahap beli)
     kemarin = (sekarang.date() - timedelta(days=1)).isoformat()
     metrik = st.setdefault("metrik", {})
     for sym in list(metrik):
@@ -214,24 +245,15 @@ def siapkan(koin, harga, riwayat, status, sekarang):
         if all(s in metrik for s in daftar):
             st["metrik_hari"] = min(metrik[s]["hari"] for s in daftar)
 
-    ZONA.clear()
-    hari = sekarang.date()
-    btc_harga = harga.get("BTC") or metrik.get("BTC", {}).get("tutup")
-    z_btc = None
-    if btc_harga and riwayat["koin"].get("BTC"):
-        z_btc = hitung_zona("BTC", riwayat["koin"]["BTC"], hari, btc_harga,
-                            ((status["koin"].get("BTC") or {}).get("low_teramati") or [None])[0])
+    tg = perbarui_tangga(koin, st, daftar, sekarang)
+    halving = musim(sekarang.date())[1]
+    TANGGA.clear(); ALASAN.clear()
     for sym in koin:
-        h = harga.get(sym)
-        rk = riwayat["koin"].get(sym)
-        if not (h and rk):
-            continue
-        teramati = (status["koin"].get(sym) or {}).get("low_teramati") or [None]
-        z = z_btc if sym == "BTC" else hitung_zona(sym, rk, hari, h, teramati[0], z_btc and z_btc["susut"])
-        if z:
-            ZONA[sym] = z
-    st["zona"] = {s: {k: (round(v, 8) if isinstance(v, float) else [round(x, 8) for x in v] if isinstance(v, list) else v)
-                      for k, v in z.items()} for s, z in ZONA.items()}
+        a, alasan = hitung_tangga(sym, tg, halving)
+        if a:
+            TANGGA[sym] = a
+        else:
+            ALASAN[sym] = alasan
 
 
 # ---------------------------------------------------------------- Pesan & gambar
@@ -240,12 +262,37 @@ def rp(x):
     return P.rupiah_ringkas(x * P.KURS_IDR[0]) if P.KURS_IDR else "-"
 
 
-def gambar_koin(sym, koin, harga, sekarang, lencana, warna, baris_ekstra=(), catatan=""):
-    z = ZONA.get(sym)
-    if not z:
-        return None
-    return P.buat_grafik("grafik_zona", sym, harga, z, harian(sym, koin, sekarang), lencana, warna, list(baris_ekstra),
-                         catatan, P.uang, rp, P.BULAN, TINGKAT_MURAH, TINGKAT_MAHAL)
+def dua(x):
+    """Dolar dan rupiah dalam satu baris gambar."""
+    return f"{P.uang(x)} · {rp(x)}"
+
+
+def bulan_tahun(t):
+    return f"{P.BULAN[t.month - 1]} {t.year}"
+
+
+def bagian_tangga(sym, harga):
+    """Bagian tabel tangga beli & jual untuk gambar satu koin: [(judul, warna, [(label, nilai, keterangan)])]."""
+    a = TANGGA.get(sym)
+    if not a:
+        return [("TANGGA BELI & JUAL", ABU, [("Tanpa sinyal", "-", ALASAN.get(sym, "-"))])]
+    jarak = lambda v: f"{(v / harga - 1) * 100:+.0f}% dari sekarang"  # noqa: E731
+    jual = [(f"Jual 30%{' lagi' if i else ''}", dua(x), "sudah dikirim" if i in a["sudah"] else "tercapai" if harga >= x else jarak(x))
+            for i, x in enumerate(a["jual"])]
+    return [("BELI BERTAHAP", HIJAU, [(f"Rata-rata {a['tahap']} tahap (modal)", dua(a["modal"]), jarak(a["modal"])),
+                                      ("Bisa turun dulu ke", dua(a["turun"]),
+                                       "-19% s/d -34% di 3 siklus lalu" if sym == "BTC" else "separuh koin besar sedalam ini")]),
+            ("JUAL BERTAHAP", MERAH, jual + [
+                ("Jual 10% tiap kali", ", ".join(P.BULAN[t.month - 1] for t in a["jadwal"][:-1]) + f" {a['jadwal'][-2].year}", ""),
+                ("Jual semua sisanya", bulan_tahun(a["jadwal"][-1]), "jangan ditahan ke siklus berikut")])]
+
+
+def gambar_koin(sym, koin, harga, sekarang, lencana, warna, bagian=(), catatan=BUKAN_SARAN):
+    a = TANGGA.get(sym)
+    garis = [(a["turun"], ABU, "bisa turun"), (a["modal"], HIJAU, "modal")] + [
+        (x, MERAH, f"jual 30%{' lagi' if i else ''}") for i, x in enumerate(a["jual"])] if a else []
+    return P.buat_grafik("grafik_tangga", sym, harga, garis, harian(sym, koin, sekarang), lencana, warna,
+                         list(bagian) + bagian_tangga(sym, harga), catatan, P.uang, rp, P.BULAN)
 
 
 def baris_fg_mayer(sym, fg, metrik):
@@ -258,30 +305,56 @@ def baris_fg_mayer(sym, fg, metrik):
     return ekstra
 
 
+def bagian_sesudah_jual(sym, i, harga):
+    """Apa yang biasanya terjadi sesudah anak tangga jual ke-i, dalam harga."""
+    if sym == "BTC":
+        s = SESUDAH_BTC[i]
+        return (f"SESUDAH LEVEL INI · tercapai di {s['kasus']} lalu", ABU, [
+            ("Masih bisa naik ke", dua(harga * (1 + s["naik"][0])), f"{s['naik'][0] * 100:+.0f}% s/d {s['naik'][1] * 100:+.0f}%"),
+            ("Lalu jatuh ke", dua(harga * (1 + s["turun"][0])), f"{s['turun'][0] * 100:.0f}% s/d {s['turun'][1] * 100:.0f}%")])
+    s, modal = SESUDAH_ALT[i], TANGGA[sym]["modal"]
+    return ("SESUDAH LEVEL INI · 98 koin besar, 2 siklus lalu", ABU, [
+        ("Naik dulu ke", dua(modal * s["naik"]), f"peluang ±{s['peluang']}%"),
+        ("Turun dulu ke", dua(modal * s["balik"]), f"peluang ±{100 - s['peluang']}%"),
+        ("Ditahan s/d dasar berikut", dua(harga * (1 + s["tahan"])), f"biasanya {s['tahan'] * 100:.0f}%")])
+
+
 def kirim(judul, png, kering, berkas):
     return P.kirim_laporan(judul, "", png, kering, berkas)
 
 
-def tabel_semua(koin, harga, sekarang, judul, subjudul, tambahan, catatan, anjlok=False):
-    kolom = [("Koin", 0.05, "left"), ("Sekarang", 0.34, "right"),
-             ("Beli utama (Ekstrem)" if anjlok else "Murah (Ekstrem)", 0.58, "right"),
-             ("Jarak" if anjlok else "Mahal (estimasi)", 0.78, "right"), ("Posisi", 0.96, "right")]
+def tabel_semua(koin, harga, judul, subjudul, tambahan, catatan=CATATAN_TABEL):
+    kolom = [("Koin", 0.05, "left"), ("Sekarang", 0.29, "right"), ("Modal (beli)", 0.455, "right"),
+             ("Bisa turun ke", 0.625, "right"), ("Jual 30%", 0.79, "right"), ("Jual 30% lagi", 0.96, "right")]
     baris = []
     for sym in koin:
-        z = ZONA.get(sym); h = harga.get(sym)
-        if not (z and h):
-            baris.append([(sym, None, True), ("data belum cukup", "#475569", False), ("", None, False), ("", None, False),
-                          ("", None, False)])
-            continue
-        jenis, _ = posisi(z, h)
-        warna = {"murah": "#16a34a", "mahal": "#dc2626"}.get(jenis, "#475569")
-        eks = z["murah"][2]
-        baris.append([(sym, None, True), (f"{P.uang(h)}\n{rp(h)}", None, False),
-                      (f"{P.uang(eks)}\n{rp(eks)}", "#16a34a", False),
-                      (f"{(eks / h - 1) * 100:+.0f}%", "#16a34a", True) if anjlok else
-                      (f"{P.uang(z['mahal'][1])}\n{rp(z['mahal'][1])}", "#dc2626", False),
-                      (label_posisi(z, h).replace(" ", "\n"), warna, True)])
+        a, h = TANGGA.get(sym), harga.get(sym)
+        sel = [(sym, None, True), (f"{P.uang(h)}\n{rp(h)}" if h else "-", None, False)]
+        if a:
+            sel += [(f"{P.uang(a['modal'])}\n{rp(a['modal'])}", HIJAU, False), (f"{P.uang(a['turun'])}\n{rp(a['turun'])}", ABU, False)]
+            sel += [(f"{P.uang(x)}\n{rp(x)}", ABU if i in a["sudah"] else MERAH, i not in a["sudah"]) for i, x in enumerate(a["jual"])]
+        else:
+            sel += [("", None, False)] * 3 + [(f"tanpa sinyal:\n{ALASAN.get(sym, '-')}", ABU, False)]
+        baris.append(sel)
     return P.buat_grafik("grafik_tabel", judul, subjudul, kolom, baris, catatan, tambahan)
+
+
+def teks_tahap(tg, hari):
+    """Baris keterangan tahap beli yang sudah dan berikutnya."""
+    if not tg.get("pemegang"):
+        return "Beli bertahap: menunggu data harga beli rata-rata pemegang BTC"
+    batas = f"bila BTC ditutup di bawah {P.uang(tg['pemegang'])} ({rp(tg['pemegang'])})"
+    tahap = [date.fromisoformat(t["tgl"]) for t in tg["tahap"]]
+    if not tahap:
+        return f"Beli tahap 1: {batas}"
+    sudah = " s/d ".join(f"{t.day} {P.BULAN[t.month - 1]}" for t in dict.fromkeys((tahap[0], tahap[-1])))
+    lanjut = max(tahap[-1] + timedelta(days=JEDA_TAHAP), hari)
+    return f"Beli: {len(tahap)} tahap ({sudah}). Tahap {len(tahap) + 1}: mulai {lanjut.day} {P.BULAN[lanjut.month - 1]}, {batas}"
+
+
+def teks_cicilan(halving):
+    j = [bulan_tahun(bulan_sesudah(halving, b)) for b in CICILAN]
+    return f"Sisa 40%: jual 10% di {', '.join(j[:-1])}; semua sisanya {j[-1]} (perkiraan jadwal halving)"
 
 
 # ---------------------------------------------------------------- Acara (sell the news)
@@ -389,107 +462,103 @@ def jalankan(koin, harga, riwayat, status, fg, sekarang, kering, tes, antrean):
     st = status.setdefault("strategi", {})
     metrik = st.get("metrik", {})
     hari = sekarang.date()
+    halving = musim(hari)[1]
+    tg = st.get("tangga") or {"tahap": [], "jual": {}, "cicilan": 0}
     gagal = False
-    ekstra_umum = {sym: baris_fg_mayer(sym, fg, metrik) for sym in koin}
     jaringan = st.setdefault("jaringan", {"bulan": "", "melemah": {}})
 
     # 1) Pasar anjlok / pulih
-    an = st.setdefault("anjlok", {"aktif": False, "beli": []})
+    an = st.setdefault("anjlok", {"aktif": False})
     btc = harga.get("BTC") or metrik.get("BTC", {}).get("tutup")
     tinggi = max(metrik.get("BTC", {}).get("tinggi12") or 0, btc or 0)
     turun = btc / tinggi - 1 if btc and tinggi else 0
+    umum = [(teks_tahap(tg, hari), HIJAU), (teks_cicilan(halving), MERAH), *((x, ABU) for x in PELUANG_TERCAPAI)]
+    if tg.get("mvrv_hari") and (hari - date.fromisoformat(tg["mvrv_hari"])).days > 3:    # jangan sampai macet tanpa ketahuan
+        umum.insert(0, (f"PERHATIAN: data pemegang BTC macet sejak {tg['mvrv_hari']}, sinyal beli tidak bisa dipercaya", MERAH))
     if not an["aktif"] and turun <= ANJLOK_MULAI:
-        judul = (f"🚨 <b>PASAR ANJLOK</b>: BTC {P.usd_idr(btc)} turun {turun * 100:.0f}% dari tertinggi 12 bulan\n"
-                 "Sinyal BELI UTAMA aktif saat koin masuk zona murah Ekstrem.")
-        png = tabel_semua(koin, harga, sekarang, "Pasar anjlok: batas beli utama",
-                          f"BTC {P.uang(btc)} ({turun * 100:.0f}% dari tertinggi 12 bulan)", [],
-                          "Historis: harga masih turun lagi median -44% setelah sinyal Ekstrem; untuk jangka 1 tahun+. "
-                          "Bukan saran keuangan.", anjlok=True)
-        if kirim(judul, png, kering, "pasar_anjlok.png"):
-            an.update(aktif=True, mulai=hari.isoformat(), beli=[])
+        png = tabel_semua(koin, harga, "Pasar anjlok: tangga beli & jual",
+                          f"BTC {dua(btc)} ({turun * 100:.0f}% dari tertinggi 12 bulan)", umum)
+        if kirim(f"🚨 <b>PASAR ANJLOK</b>: BTC {P.usd_idr(btc)} turun {turun * 100:.0f}% dari tertinggi 12 bulan\n"
+                 f"{html.escape(teks_tahap(tg, hari))}.", png, kering, "pasar_anjlok.png"):
+            an.update(aktif=True, mulai=hari.isoformat())
         else:
             gagal = True
     elif an["aktif"] and turun >= ANJLOK_PULIH:
-        if kirim(f"✅ <b>PASAR PULIH</b>: BTC {P.usd_idr(btc)} ({turun * 100:.0f}% dari tertinggi 12 bulan). "
-                 "Sinyal beli utama berhenti.", None, kering, "-"):
+        if kirim(f"✅ <b>PASAR PULIH</b>: BTC {P.usd_idr(btc)} ({turun * 100:.0f}% dari tertinggi 12 bulan).",
+                 None, kering, "-"):
             an["aktif"] = False
+        else:
+            gagal = True
+
+    # 2) Tahap beli baru: satu pesan untuk semua koin. Tahap lama (baru dipasang, data terlambat) cukup tercantum di tabel.
+    tahap = tg["tahap"]
+    if tahap and tg.get("beli_terakhir", "") < tahap[-1]["tgl"]:
+        if (hari - date.fromisoformat(tahap[-1]["tgl"])).days > 7:
+            tg["beli_terakhir"] = tahap[-1]["tgl"]
+        else:
+            n, t = len(tahap), date.fromisoformat(tahap[-1]["tgl"])
+            tutup = tahap[-1]["harga"].get("BTC") or btc      # harga saat ini bisa sudah naik lagi; yang memicu adalah harga tutup
+            kapan = f"{t.day} {P.BULAN[t.month - 1]}"
+            png = tabel_semua(koin, harga, f"Beli tahap {n}",
+                              f"BTC ditutup {dua(tutup)} ({kapan}), di bawah harga beli rata-rata pemegangnya {dua(tg['pemegang'])}",
+                              umum + [("Siklus lalu, sesudah beli bertahap masih turun lagi: altcoin -52% dari modal, BTC -19%", MERAH),
+                                      (KALAH_DARI_BTC, ABU)])
+            judul = (f"🟢 <b>BELI TAHAP {n}</b> · semua koin di tabel\nBTC ditutup {P.usd_idr(tutup)} pada {kapan}, di bawah harga "
+                     f"beli rata-rata pemegangnya ({P.usd_idr(tg['pemegang'])})")
+            if kirim(judul, png, kering, "beli_tahap.png"):
+                tg["beli_terakhir"] = tahap[-1]["tgl"]
+            else:
+                gagal = True
+
+    # 3) Anak tangga jual per koin: 30% di harga pertama, 30% lagi di harga kedua
+    for sym in koin:
+        a, h = TANGGA.get(sym), harga.get(sym)
+        for i, batas in enumerate(a["jual"] if a and h else ()):
+            if h < batas or i in a["sudah"]:
+                continue
+            dasar = (f"{TANGGA_BTC[i]:.2f}x harga beli rata-rata pemegang BTC" if sym == "BTC" else f"{TANGGA_ALT[i]:.0f}x modal")
+            png = gambar_koin(sym, koin, h, sekarang, f"JUAL TAHAP {i + 1}", MERAH, [bagian_sesudah_jual(sym, i, h)])
+            judul = (f"🔴 <b>JUAL TAHAP {i + 1} · {sym}</b>: jual 30%{' lagi' if i else ''} di sini (dari jumlah awal)\n{P.usd_idr(h)}\n"
+                     f"Sudah {dasar.replace('.', ',')}")
+            if kirim(judul, png, kering, f"jual_{sym}.png"):
+                a["sudah"].append(i)
+            else:
+                gagal = True
+
+    # 4) Cicilan jual menurut waktu: 9/12/15/18 bulan sesudah halving, satu pesan untuk semua koin
+    tempo = sum(bulan_sesudah(halving, b) <= hari for b in CICILAN)
+    if TANGGA and tempo > tg["cicilan"]:
+        porsi = "SEMUA SISA koin" if tempo == len(CICILAN) else "10%"
+        png = tabel_semua(koin, harga, f"Jual cicilan {tempo} dari {len(CICILAN)}: {porsi}",
+                          f"{CICILAN[tempo - 1]} bulan sesudah halving BTC", umum[1:2] +
+                          [("4 siklus lalu: puncak BTC 12-18 bulan sesudah halving, lalu turun 68-85%", ABU)])
+        if kirim(f"🔴 <b>JUAL CICILAN {tempo} dari {len(CICILAN)}</b> · semua koin di tabel: jual {porsi}", png, kering,
+                 "jual_cicilan.png"):
+            tg["cicilan"] = tempo
         else:
             gagal = True
 
     harian_baru = st.get("cek_harian") != st.get("metrik_hari")
     for sym in koin:
-        z = ZONA.get(sym); h = harga.get(sym); m = metrik.get(sym, {})
-        if not (z and h):
+        h = harga.get(sym); m = metrik.get(sym, {})
+        if not (h and m and harian_baru):
             continue
-        melemah = jaringan["melemah"].get(sym)
-        catatan_jaringan = ([("Jaringan", "MELEMAH", f"penggunaan {melemah * 100:+.0f}% dalam 12 bulan")] if melemah else [])
-
-        # 2) BELI UTAMA: pasar anjlok + zona murah Ekstrem (sekali per koin per masa anjlok)
-        if an["aktif"] and h <= z["murah"][2] and sym not in an["beli"]:
-            turun_lagi = [] if sym == "BTC" else [
-                (f"Masih bisa turun · {nama}", f"{P.uang(z['murah'][2] * (1 + p))} · {rp(z['murah'][2] * (1 + p))}",
-                 f"{p * 100:.0f}% di bawah Ekstrem; {ket}") for nama, p, ket in TURUN_LAGI]
-            png = gambar_koin(sym, koin, h, sekarang, "BELI UTAMA", "#16a34a",
-                              turun_lagi + ekstra_umum[sym] + catatan_jaringan,
-                              "Tingkat Ekstrem saat pasar anjlok (2018-2026): 63% naik dalam 180 hari, median +48% dalam "
-                              "1 tahun, tapi masih turun lagi median -44%. Cicil di beberapa harga. Bukan saran keuangan.")
-            judul = (f"🟢🟢 <b>BELI UTAMA · {sym}</b>: masuk zona murah Ekstrem saat pasar anjlok\n{P.usd_idr(h)}"
-                     + ("\n⚠️ Jaringan melemah: koin ini bisa terus ditinggalkan" if melemah else ""))
-            if kirim(judul, png, kering, f"beli_{sym}.png"):
-                an["beli"].append(sym)
-            else:
-                gagal = True
-
-        # 3) Zona mahal per tingkat (patokan baru = catat diam-diam)
-        zm = st.setdefault("mahal", {}).get(sym)
-        if not zm or zm.get("ref") != z["puncak_tgl"]:
-            st["mahal"][sym] = {"ref": z["puncak_tgl"], "sudah": [i for i, x in enumerate(z["mahal"]) if h >= x]}
-        else:
-            baru = [i for i, x in enumerate(z["mahal"]) if h >= x and i not in zm["sudah"]]
-            zm["sudah"] = [i for i in zm["sudah"] if h > z["mahal"][i] * (1 - JARAK_ULANG_ZONA)]
-            if baru:
-                i = max(baru)
-                png = gambar_koin(sym, koin, h, sekarang, f"MAHAL {TINGKAT_MAHAL[i].upper()}", "#dc2626",
-                                  ekstra_umum[sym], "Zona mahal: ±67% arah benar (turun dalam 90 hari) di simulasi "
-                                  "2024-2026. Pertimbangkan jual sebagian. Bukan saran keuangan.")
-                if kirim(f"🔴 <b>ZONA MAHAL {TINGKAT_MAHAL[i]} · {sym}</b>: {P.usd_idr(h)} ≥ {P.usd_idr(z['mahal'][i])}",
-                         png, kering, f"mahal_{sym}.png"):
-                    zm["sudah"] = sorted(set(zm["sudah"]) | set(range(i + 1)))
-                else:
-                    gagal = True
-
-        if not harian_baru or not m:
-            continue
-        jenis, _ = posisi(z, h)
         terakhir = st.setdefault("terakhir", {}).setdefault(sym, {})
-
-        def boleh(kunci):
-            return terakhir.get(kunci, "") < (hari - timedelta(days=JEDA_ULANG_HARI)).isoformat()
-
-        # 4) Euforia: volume melonjak + harga naik tajam, hanya di zona mahal
-        if (jenis == "mahal" and (m.get("vol7_365") or 0) >= EUFORIA_VOLUME and (m.get("naik30") or 0) >= EUFORIA_NAIK
-                and boleh("euforia")):
-            png = gambar_koin(sym, koin, h, sekarang, "EUFORIA", "#f59e0b",
-                              [("Volume 7 hari", f"{m['vol7_365']:.1f}x", "dibanding rata-rata setahun"),
-                               ("Naik 30 hari", f"{m['naik30'] * 100:+.0f}%", "")] + ekstra_umum[sym],
-                              "Euforia di zona mahal: LTC Des 2024 (-21% sebulan kemudian), ADA Des 2024 (-34% dalam "
-                              "90 hari). Bukan saran keuangan.")
-            if kirim(f"🔥 <b>EUFORIA · {sym}</b> di zona mahal: pembeli kalap, puncak bisa dekat\n{P.usd_idr(h)}",
-                     png, kering, f"euforia_{sym}.png"):
-                terakhir["euforia"] = hari.isoformat()
-            else:
-                gagal = True
+        melemah = jaringan["melemah"].get(sym)
 
         # 5) Kasus khusus koin: anjlok jauh lebih dalam dari BTC + volume tinggi
         b7 = metrik.get("BTC", {}).get("naik7")
         if (sym != "BTC" and m.get("naik7") is not None and b7 is not None and m["naik7"] - b7 <= -KASUS_SELISIH
-                and (m.get("vol7_90") or 0) >= KASUS_VOLUME and boleh("kasus")):
+                and (m.get("vol7_90") or 0) >= KASUS_VOLUME
+                and terakhir.get("kasus", "") < (hari - timedelta(days=JEDA_ULANG_HARI)).isoformat()):
             berita = berita_buruk((koin.get(sym) or {}).get("id"))
             daftar = "\n".join(f'• <a href="{html.escape(u)}">{html.escape(j)}</a>' for j, u in berita) or \
                      "• (belum ada judul berita dengan kata kunci kasus; cek berita koin ini)"
-            png = gambar_koin(sym, koin, h, sekarang, "KASUS KHUSUS", "#dc2626",
-                              [("Koin 7 hari", f"{m['naik7'] * 100:+.0f}%", f"BTC {b7 * 100:+.0f}%"),
-                               ("Volume 7 hari", f"{m['vol7_90']:.1f}x", "dibanding 90 hari sebelumnya")] + ekstra_umum[sym],
+            keterangan = [("Koin 7 hari", f"{m['naik7'] * 100:+.0f}%", f"BTC {b7 * 100:+.0f}%"),
+                          ("Volume 7 hari", f"{m['vol7_90']:.1f}x", "dibanding 90 hari sebelumnya")] + baris_fg_mayer(sym, fg, metrik)
+            if melemah:
+                keterangan.append(("Jaringan", "MELEMAH", f"penggunaan {melemah * 100:+.0f}% dalam 12 bulan"))
+            png = gambar_koin(sym, koin, h, sekarang, "KASUS KHUSUS", MERAH, [("KETERANGAN", ABU, keterangan)],
                               "Pola serupa: XRP gugatan SEC Des 2020 (tertinggal -47% dari BTC dalam 90 hari), SOL runtuhnya "
                               "FTX Nov 2022. Bukan saran keuangan.")
             judul = (f"🚨 <b>KASUS KHUSUS · {sym}</b>: {m['naik7'] * 100:+.0f}% dalam 7 hari, BTC {b7 * 100:+.0f}% · "
@@ -531,9 +600,9 @@ def jalankan(koin, harga, riwayat, status, fg, sekarang, kering, tes, antrean):
             kolom = [("Koin", 0.05, "left"), ("TVL dolar", 0.40, "right"), ("Harga", 0.58, "right"),
                      ("Penggunaan asli", 0.80, "right"), ("Status", 0.96, "right")]
             baris = [[(s, None, True), (f"{r['dolar'] * 100:+.0f}%", None, False), (f"{r['harga'] * 100:+.0f}%", None, False),
-                      (f"{r['asli'] * 100:+.0f}%", "#dc2626" if r["asli"] <= JARINGAN_TURUN else "#16a34a", True),
+                      (f"{r['asli'] * 100:+.0f}%", MERAH if r["asli"] <= JARINGAN_TURUN else HIJAU, True),
                       ("MELEMAH" if r["asli"] <= JARINGAN_TURUN else "sehat",
-                       "#dc2626" if r["asli"] <= JARINGAN_TURUN else "#16a34a", True)] for s, r in hasil.items()]
+                       MERAH if r["asli"] <= JARINGAN_TURUN else HIJAU, True)] for s, r in hasil.items()]
             png = P.buat_grafik("grafik_tabel", "Kesehatan jaringan (12 bulan)",
                                 "Penggunaan asli = TVL DefiLlama dihitung dalam jumlah koin (bebas efek harga)",
                                 kolom, baris, "Melemah = penggunaan turun >= 30% dalam 12 bulan. Bukan saran keuangan.", [])
@@ -550,36 +619,37 @@ def jalankan(koin, harga, riwayat, status, fg, sekarang, kering, tes, antrean):
     if harian_baru:
         st["cek_harian"] = st.get("metrik_hari")
 
-    # 8) Ringkasan mingguan (Senin mulai 07:00 WIB) dan permintaan /siklus
+    # 8) Tabel semua koin: perkenalan sekali sesudah aturan baru dipasang, mingguan (Senin mulai 07:00 WIB), /siklus, --tes
     wib = sekarang.astimezone(P.WIB)
     minggu = wib.strftime("%G-W%V")
     mingguan = wib.weekday() == 0 and wib.hour >= 7 and st.get("mingguan") != minggu
-    if mingguan or "#siklus" in antrean or tes:
+    perkenalan = not st.get("tangga_dikenalkan") and bool(TANGGA)
+    if perkenalan or mingguan or "#siklus" in antrean or tes:
         tambahan = [(("PASAR ANJLOK" if an["aktif"] else "Pasar normal") +
                      f" · BTC {turun * 100:.0f}% dari tertinggi 12 bulan (anjlok bila <= -40%)",
-                     "#dc2626" if an["aktif"] else "#475569")]
+                     MERAH if an["aktif"] else ABU)] + umum
         acara = teks_acara([a for a in baca_acara() if a["koin"] in koin or a["koin"] == "BTC"], hari, 30)
-        tambahan += [("Acara 30 hari ke depan:", "#1e293b")] + [(f"  {t}", "#475569") for t in acara] if acara else \
-            [("Acara 30 hari ke depan: tidak ada", "#475569")]
+        tambahan += [("Acara 30 hari ke depan:", "#1e293b")] + [(f"  {t}", ABU) for t in acara] if acara else \
+            [("Acara 30 hari ke depan: tidak ada", ABU)]
         lemah = [s for s, v in jaringan["melemah"].items() if v and s in koin]
         if lemah:
-            tambahan.append((f"Jaringan melemah: {', '.join(lemah)}", "#dc2626"))
-        png = tabel_semua(koin, harga, sekarang, "Ringkasan mingguan" if mingguan else "Zona harga semua koin",
-                          f"{wib:%d-%m-%Y %H:%M} WIB · kurs 1 USD = {P.rupiah(P.KURS_IDR[0]) if P.KURS_IDR else '-'}",
-                          tambahan, "Zona murah Ekstrem = batas BELI UTAMA saat pasar anjlok. Bukan saran keuangan.")
-        judul = "🗓 <b>Ringkasan mingguan</b>" if mingguan else "📊 <b>Zona harga semua koin</b>"
+            tambahan.append((f"Jaringan melemah: {', '.join(lemah)}", MERAH))
+        nama = "Ringkasan mingguan" if mingguan and not perkenalan else "Tangga beli & jual"
+        png = tabel_semua(koin, harga, nama, f"{wib:%d-%m-%Y %H:%M} WIB · kurs 1 USD = "
+                          f"{P.rupiah(P.KURS_IDR[0]) if P.KURS_IDR else '-'}", tambahan)
+        judul = ("🪜 <b>Aturan baru: tangga beli &amp; jual</b>\nMenggantikan BELI UTAMA, zona mahal, JUAL KUAT, dan euforia." if perkenalan
+                 else "🗓 <b>Ringkasan mingguan</b>" if mingguan else "🪜 <b>Tangga beli &amp; jual</b>")
         if kirim(judul, png, kering, "ringkasan.png"):
+            st["tangga_dikenalkan"] = bool(TANGGA) or st.get("tangga_dikenalkan", False)
             if mingguan:
                 st["mingguan"] = minggu
         else:
             gagal = True
     for permintaan in sorted(x for x in antrean if x.startswith("#siklus:")):
         sym = permintaan.split(":", 1)[1]
-        if sym not in koin or sym not in ZONA:
-            P.kirim_teks(f"Zona {html.escape(sym)} belum tersedia (koin tidak dipantau atau data belum cukup).")
+        if sym not in koin or not harga.get(sym):
+            P.kirim_teks(f"{html.escape(sym)} tidak dipantau atau harganya belum tersedia.")
             continue
-        h = harga[sym]
-        png = gambar_koin(sym, koin, h, sekarang, label_posisi(ZONA[sym], h).upper(), "#475569",
-                          ekstra_umum[sym], "Bukan saran keuangan.")
-        kirim(f"📊 <b>Zona harga {sym}</b>", png, kering, f"zona_{sym}.png")
+        png = gambar_koin(sym, koin, harga[sym], sekarang, "TANGGA", ABU, [("KETERANGAN", ABU, baris_fg_mayer(sym, fg, metrik))])
+        kirim(f"🪜 <b>Tangga beli &amp; jual {html.escape(sym)}</b>", png, kering, f"tangga_{sym}.png")
     return gagal

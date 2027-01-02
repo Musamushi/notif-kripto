@@ -7,12 +7,13 @@ matplotlib.use("Agg")
 import matplotlib.dates as mdates  # noqa: E402
 import matplotlib.patheffects as pe  # noqa: E402
 import matplotlib.pyplot as plt  # noqa: E402
-from matplotlib.ticker import FuncFormatter, NullFormatter  # noqa: E402
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter  # noqa: E402
 
 HIJAU, MERAH, ABU, BIRU, ORANYE, TEKS, REDUP = (
     "#16a34a", "#dc2626", "#94a3b8", "#2563eb", "#f59e0b", "#1e293b", "#475569")
 plt.rcParams.update({"font.size": 12, "axes.edgecolor": "#cbd5e1", "axes.labelcolor": TEKS,
-                     "xtick.color": TEKS, "ytick.color": TEKS, "font.family": "DejaVu Sans"})
+                     "xtick.color": TEKS, "ytick.color": TEKS, "font.family": "DejaVu Sans",
+                     "text.parse_math": False})  # dua tanda $ dalam satu teks bukan rumus
 SUMBU_USD = FuncFormatter(lambda v, _: "$" + (f"{v:,.0f}" if v >= 1000 else f"{v:.6f}".rstrip("0").rstrip(".")))
 GARIS_PUTIH = [pe.withStroke(linewidth=3.5, foreground="white")]
 
@@ -129,15 +130,15 @@ def grafik_fg(riwayat, skor, nama, skor_lalu, sumber, bulan):
 
 def _sumbu_harga(ax, uang):
     ax.set_yscale("log")
+    ax.yaxis.set_major_locator(LogLocator(subs=(1, 2, 5), numticks=12))
     ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: uang(v)))
     ax.yaxis.set_minor_formatter(NullFormatter())
 
 
-def grafik_zona(sym, harga, z, harian, lencana, warna_lencana, ekstra, catatan, uang, rp, bulan,
-                tingkat_murah, tingkat_mahal):
-    """Laporan zona satu koin: kepala, grafik 1 tahun berpita zona, tabel tingkat murah/mahal, baris tambahan.
-    ekstra: [(label, nilai, keterangan)]."""
-    baris_tabel = 2 + len(tingkat_murah) + len(tingkat_mahal) + (1 + len(ekstra) if ekstra else 0)
+def grafik_tangga(sym, harga, garis, harian, lencana, warna_lencana, bagian, catatan, uang, rp, bulan):
+    """Laporan satu koin: kepala, grafik 1 tahun dengan garis anak tangga, lalu tabel per bagian.
+    garis: [(nilai, warna, label)]; bagian: [(judul, warna, [(label, nilai, keterangan)])]."""
+    baris_tabel = sum(1 + len(isi) for _, _, isi in bagian)
     tinggi = 6.6 + 0.42 * baris_tabel + 0.6
     fig = plt.figure(figsize=(9, tinggi), dpi=120)
     y = lambda inci: 1 - inci / tinggi  # noqa: E731
@@ -146,56 +147,35 @@ def grafik_zona(sym, harga, z, harian, lencana, warna_lencana, ekstra, catatan, 
     fig.text(0.95, y(0.35), lencana, fontsize=14, fontweight="bold", color="white", ha="right", va="top",
              bbox=dict(boxstyle="round,pad=0.45", facecolor=warna_lencana, edgecolor="none"))
 
-    ax = fig.add_axes([0.11, y(5.7), 0.80, 4.2 / tinggi])
-    m, k = z["murah"], z["mahal"]
-    semua = [harga]
+    ax = fig.add_axes([0.11, y(5.7), 0.69, 4.2 / tinggi])     # sisa kanan untuk label garis, supaya kurva tidak tertutup
+    batas = [harga] + [v for v, _, _ in garis]
     if harian:
         tgl, tutup = zip(*harian)
         ax.plot(tgl, tutup, color=BIRU, linewidth=1.8)
         ax.scatter([tgl[-1]], [harga], color=MERAH, s=55, zorder=5)
-        semua += list(tutup)
-    ax.axhspan(m[2], m[0], color=HIJAU, alpha=0.13, linewidth=0)
-    ax.axhspan(k[0], k[2], color=MERAH, alpha=0.10, linewidth=0)
-    for v, w, label in ((m[2], HIJAU, "Ekstrem"), (k[1], MERAH, "estimasi puncak")):
+        batas += list(tutup)
+    for v, w, label in garis:
         ax.axhline(v, color=w, linestyle="--", linewidth=1.2)
-        ax.text(0.01, v, f" {label} {uang(v)}", transform=ax.get_yaxis_transform(), color=w, fontsize=10,
-                fontweight="bold", va="bottom", path_effects=GARIS_PUTIH)
-    batas = semua + list(m) + list(k)
+        ax.text(1.015, v, f"{label}\n{uang(v)}", transform=ax.get_yaxis_transform(), color=w, fontsize=10,
+                fontweight="bold", va="center", linespacing=1.15)
     ax.set_ylim(min(batas) / 1.25, max(batas) * 1.25)
     _sumbu_harga(ax, uang)
     if harian:
         _sumbu_bulan(ax, bulan, tiap=2)
-    ax.text(1.01, (m[0] * m[2]) ** 0.5, "MURAH", transform=ax.get_yaxis_transform(), color=HIJAU, fontsize=10,
-            fontweight="bold", va="center")
-    ax.text(1.01, (k[0] * k[2]) ** 0.5, "MAHAL", transform=ax.get_yaxis_transform(), color=MERAH, fontsize=10,
-            fontweight="bold", va="center")
     ax.grid(color="#e2e8f0", linewidth=0.8)
     _rapikan(ax)
 
-    pos = [6.2]
-
-    def judul(teks, warna):
-        fig.patches.append(plt.Rectangle((0.05, y(pos[0] + 0.18)), 0.90, 0.36 / tinggi, transform=fig.transFigure,
+    pos = 6.2
+    for judul, warna, isi in bagian:
+        fig.patches.append(plt.Rectangle((0.05, y(pos + 0.18)), 0.90, 0.36 / tinggi, transform=fig.transFigure,
                                          facecolor=warna, alpha=0.12, edgecolor="none"))
-        fig.text(0.07, y(pos[0]), teks, fontsize=12.5, fontweight="bold", color=warna, va="center")
-        pos[0] += 0.42
-
-    def baris(label, nilai, ket, warna):
-        fig.text(0.09, y(pos[0]), label, fontsize=12, color=TEKS, va="center")
-        fig.text(0.64, y(pos[0]), nilai, fontsize=12, color=TEKS, fontweight="bold", ha="right", va="center")
-        fig.text(0.66, y(pos[0]), ket, fontsize=10, color=warna, va="center")
-        pos[0] += 0.42
-
-    judul("ZONA MURAH · perkiraan dasar", HIJAU)
-    for nama, v in zip(tingkat_murah, m):
-        baris(nama, f"{uang(v)} · {rp(v)}", f"{(v / harga - 1) * 100:+.0f}% dari sekarang", HIJAU)
-    judul("ZONA MAHAL · perkiraan puncak siklus berikut", MERAH)
-    for nama, v in zip(tingkat_mahal, k):
-        baris(nama, f"{uang(v)} · {rp(v)}", f"{(v / harga - 1) * 100:+.0f}% dari sekarang", MERAH)
-    if ekstra:
-        judul("KETERANGAN", REDUP)
-        for label, nilai, ket in ekstra:
-            baris(label, nilai, ket, REDUP)
+        fig.text(0.07, y(pos), judul, fontsize=12.5, fontweight="bold", color=warna, va="center")
+        pos += 0.42
+        for label, nilai, ket in isi:
+            fig.text(0.09, y(pos), label, fontsize=12, color=TEKS, va="center")
+            fig.text(0.66, y(pos), nilai, fontsize=12, color=TEKS, fontweight="bold", ha="right", va="center")
+            fig.text(0.68, y(pos), ket, fontsize=10, color=warna, va="center")
+            pos += 0.42
     fig.text(0.05, 0.3 / tinggi, catatan, fontsize=9, color=REDUP, wrap=True)
     return _png(fig)
 
